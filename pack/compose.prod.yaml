@@ -1,0 +1,80 @@
+# Production stack: FrankenPHP (PHP app + Caddy web server) + MariaDB
+# Usage: docker compose --env-file .env.prod -f compose.prod.yaml up -d --build --wait
+services:
+  php:
+    image: __APP__-php
+    build:
+      context: .
+      target: frankenphp_prod
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}, php:80
+      DEFAULT_URI: ${DEFAULT_URI:-https://${SERVER_NAME:-localhost}}
+      APP_SECRET: ${APP_SECRET:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      DATABASE_URL: mysql://${MARIADB_USER:-app}:${MARIADB_PASSWORD:-!ChangeMe!}@database:3306/${MARIADB_DB:-app}?serverVersion=${MARIADB_SERVER_VERSION:-11.8.5-MariaDB}&charset=utf8mb4
+      MAILER_DSN: ${MAILER_DSN:-null://null}
+      MESSENGER_TRANSPORT_DSN: ${MESSENGER_TRANSPORT_DSN:-doctrine://default?queue_name=messages}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - app_share:/app/var/share
+    # Seul le port 80 est publié : le HTTPS public est terminé sur le
+    # reverse-proxy, le serveur est interne.
+    ports:
+      - name: http
+        target: 80
+        published: ${HTTP_PORT:-80}
+        protocol: tcp
+
+  messenger:
+    # Consommateur de la file Messenger (mails asynchrones, retries).
+    # Remplace supervisord : Docker relance le conteneur (restart: unless-stopped)
+    # quand le consumer atteint une de ses limites (time / memory).
+    image: __APP__-php
+    build:
+      context: .
+      target: frankenphp_prod
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://${MARIADB_USER:-app}:${MARIADB_PASSWORD:-!ChangeMe!}@database:3306/${MARIADB_DB:-app}?serverVersion=${MARIADB_SERVER_VERSION:-11.8.5-MariaDB}&charset=utf8mb4
+      MAILER_DSN: ${MAILER_DSN:-null://null}
+      MESSENGER_TRANSPORT_DSN: ${MESSENGER_TRANSPORT_DSN:-doctrine://default?queue_name=messages}
+    # Le healthcheck hérité de l'image teste FrankenPHP (port 2019), inutile ici :
+    # on vérifie plutôt que le process messenger:consume est bien vivant.
+    healthcheck:
+      test: ["CMD-SHELL", "grep -aq messenger:consume /proc/[0-9]*/cmdline 2>/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    command: [ 'bin/console', 'messenger:consume', 'async', '--time-limit=3600', '--memory-limit=256M' ]
+
+  database:
+    image: mariadb:${MARIADB_VERSION:-11}
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DB:-app}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-!ChangeMe!}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-!ChangeMe!}
+      MARIADB_USER: ${MARIADB_USER:-app}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - database_data:/var/lib/mysql:rw
+
+volumes:
+  caddy_data:
+  caddy_config:
+  app_share:
+  database_data:
