@@ -62,13 +62,14 @@ done
 FW="$TARGET/config/packages/framework.yaml"
 if [ -f "$FW" ] && ! grep -q trusted_proxies "$FW"; then
   say "Ajout de trusted_proxies dans config/packages/framework.yaml"
-  awk '{
+  # q = simple quote, pour ne pas imbriquer de quotes dans le programme awk
+  awk -v q="'" '{
     print
     if ($0 ~ /^framework:[[:space:]]*$/ && !done) {
       print "    # Derrière un reverse-proxy qui termine le HTTPS : on ne fait confiance"
       print "    # aux en-têtes X-Forwarded-* que depuis son IP (variable TRUSTED_PROXIES)."
-      print "    trusted_proxies: '%env(default::TRUSTED_PROXIES)%'"
-      print "    trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']"
+      print "    trusted_proxies: " q "%env(default::TRUSTED_PROXIES)%" q
+      print "    trusted_headers: [" q "x-forwarded-for" q ", " q "x-forwarded-host" q ", " q "x-forwarded-proto" q ", " q "x-forwarded-port" q "]"
       done = 1
     }
   }' "$FW" > "$FW.tmp" && mv "$FW.tmp" "$FW"
