@@ -54,7 +54,8 @@ chmod +x "$TARGET/frankenphp/docker-entrypoint.sh" 2>/dev/null || true
 # ---------- Personnalisation (nom du projet) ----------
 say "Personnalisation avec le nom du projet : $APP"
 for f in Dockerfile compose.prod.yaml .env.prod.example DEPLOY.md; do
-  sed -i "s/__APP__/$APP/g" "$TARGET/$f"
+  # sed portable (GNU et BSD/macOS) : pas de sed -i, on passe par un temporaire
+  sed "s/__APP__/$APP/g" "$TARGET/$f" > "$TARGET/$f.tmp" && mv "$TARGET/$f.tmp" "$TARGET/$f"
 done
 
 # ---------- Patch config/packages/framework.yaml (trusted_proxies) ----------
