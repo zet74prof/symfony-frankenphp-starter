@@ -12,7 +12,7 @@ warn() { printf '\033[1;33m[pack]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[pack]\033[0m %s\n' "$*" >&2; exit 1; }
 
 APP="$(basename "$TARGET")"
-APP="${APP,,}"   # en minuscules (nom d'image Docker)
+APP="$(printf '%s' "$APP" | tr '[:upper:]' '[:lower:]')"   # en minuscules (nom d'image Docker)
 
 # ---------- Vérifications ----------
 [ -f "$TARGET/composer.json" ] || die "$TARGET ne semble pas être un projet Symfony (composer.json absent)"
