@@ -81,7 +81,7 @@ Brevo valides).
 
 | Symptôme | Cause | Correctif |
 | --- | --- | --- |
-| **Page blanche** en local (`http://localhost:PORT`) | Caddy route par en-tête `Host` : `SERVER_NAME` ne correspond pas au nom tapé dans le navigateur, aucun site ne matche, Caddy renvoie un 200 au corps vide | Mettre `SERVER_NAME=http://localhost:PORT` dans `.env.prod` (en local) ; côté reverse-proxy, réécrire `Host` vers `SERVER_NAME` et transmettre le nom public dans `X-Forwarded-Host` |
+| **Page blanche** en local (`http://localhost:PORT`) | Caddy route par en-tête `Host`. Si `SERVER_NAME` contient un port (`http://localhost:8010`), Caddy attache ce site à un serveur interne sur ce port... alors que le trafic entre toujours par le port 80 du conteneur : aucun site ne matche, réponse 200 vide | `SERVER_NAME=http://localhost` **sans le port publié** (`HTTP_PORT=8010` gère le port), et `DEFAULT_URI=http://localhost:8010` pour l'URL publique ; côté reverse-proxy, réécrire `Host` vers `SERVER_NAME` et transmettre le nom public dans `X-Forwarded-Host` |
 | `Malformed parameter "url"` au démarrage | Mot de passe de base avec `+`, `/`, `=` (base64) dans `DATABASE_URL` | Générer les mots de passe avec `openssl rand -hex 24` |
 | `could not find driver` | Extension PDO de la base absente de l'image | Vérifier la ligne `install-php-extensions` du Dockerfile (`pdo_mysql` pour MariaDB) |
 | Conteneur `messenger` unhealthy | Healthcheck hérité de l'image (FrankenPHP port 2019), jamais actif dans le worker | Le compose fourni a un healthcheck dédié : ne pas le supprimer |
