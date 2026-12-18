@@ -83,6 +83,10 @@ RUN <<-EOF
 	mkdir -p var/cache var/log var/share
 	composer dump-autoload --classmap-authoritative --no-dev
 	composer dump-env prod
+	# DATABASE_URL de repli pour le build (cache:clear doit compiler le conteneur
+	# en prod et Doctrine exige cette variable). Aucune connexion n a lieu ici :
+	# au lancement, la vraie valeur passe par l environnement et écrase ce repli.
+	export DATABASE_URL="${DATABASE_URL:-mysql://build:build@localhost:3306/build?serverVersion=11&charset=utf8mb4}"
 	composer run-script --no-dev post-install-cmd
 	php bin/console tailwind:build
 	php bin/console asset-map:compile
